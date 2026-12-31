@@ -17,7 +17,7 @@ $db = new Database();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ProductMarket.uz - Home</title>
+    <title>Home - Product Market</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -64,7 +64,7 @@ $db = new Database();
             <div class="relative z-10 max-w-2xl">
                 <h1 class="text-4xl md:text-5xl font-extrabold text-white mb-4 leading-tight">
                     Discover Top Products on <br>
-                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-blue-600">ProductMarket.uz</span>
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-blue-600">Product Market</span>
                 </h1>
                 <p class="text-gray-400 text-lg mb-8">
                     Browse our extensive catalog of products and add them directly to your card. Fast, secure, and reliable.

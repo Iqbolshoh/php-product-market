@@ -6,7 +6,7 @@
             <!-- Brand Info -->
             <div class="md:col-span-2">
                 <a href="./" class="text-2xl font-bold text-white tracking-wide block mb-4">
-                    ProductMarket<span class="text-blue-500">.uz</span>
+                    Product<span class="text-blue-500">Market</span>
                 </a>
                 <p class="text-gray-400 text-sm leading-relaxed max-w-sm mb-6">
                     The best online marketplace connecting buyers with high-quality products. We ensure a seamless shopping experience.
@@ -60,7 +60,7 @@
 
         <!-- Copyright Line -->
         <div class="border-t border-gray-700/50 mt-10 pt-8 flex flex-col md:flex-row justify-between items-center text-gray-500 text-sm">
-            <p>&copy; <?= date('Y') ?> ProductMarket.uz. All rights reserved.</p>
+            <p>&copy; <?= date('Y') ?> Product Market. All rights reserved.</p>
             <div class="flex space-x-4 mt-4 md:mt-0">
                 <a href="#" class="hover:text-white transition-colors">Privacy Policy</a>
                 <a href="#" class="hover:text-white transition-colors">Terms of Service</a>
