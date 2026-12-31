@@ -8,7 +8,7 @@ $db = new Database();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Validate CSRF token for security
-    if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+    if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
         die("Invalid CSRF token.");
     }
 

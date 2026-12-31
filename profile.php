@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Content-Type: application/json');
 
     // Verify CSRF token
-    if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+    if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
         echo json_encode(['success' => false, 'message' => 'Invalid CSRF token']);
         exit;
     }
@@ -33,6 +33,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if (empty($newName)) {
             echo json_encode(['success' => false, 'message' => 'Name cannot be empty']);
+            exit;
+        }
+
+        if (mb_strlen($newName) > 50) {
+            echo json_encode(['success' => false, 'message' => 'Name must be at most 50 characters']);
             exit;
         }
 
@@ -140,7 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <div class="flex items-center space-x-6 mb-8 relative z-10 border-b border-gray-700/50 pb-8">
                 <!-- Avatar Placeholder -->
                 <div class="w-24 h-24 rounded-full bg-gradient-to-tr from-blue-600 to-blue-400 flex items-center justify-center text-3xl font-bold text-white shadow-lg shadow-blue-500/30">
-                    <?= strtoupper(substr($currentUser['name'], 0, 1)) ?>
+                    <?= htmlspecialchars(mb_strtoupper(mb_substr($currentUser['name'], 0, 1))) ?>
                 </div>
                 <div>
                     <h1 class="text-3xl font-bold text-white mb-1" id="displayNameHeader"><?= htmlspecialchars($currentUser['name']) ?></h1>

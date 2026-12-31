@@ -5,10 +5,10 @@ $cartItemCount = $db->count('carts', 'user_id = ?', [$currentUser['id']]) ?? 0;
 
 <!-- HEADER START -->
 <header class="glass-header sticky top-0 z-50 shadow-lg shadow-black/20">
-    <div class="max-w-7xl mx-auto px-6 h-20 flex justify-between items-center">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-20 flex justify-between items-center gap-3">
 
         <!-- Logo -->
-        <a href="./" class="text-2xl font-extrabold text-white tracking-wide flex items-center">
+        <a href="./" class="text-xl sm:text-2xl font-extrabold text-white tracking-wide flex items-center">
             Product<span class="text-blue-500">Market</span>
         </a>
 
@@ -16,10 +16,13 @@ $cartItemCount = $db->count('carts', 'user_id = ?', [$currentUser['id']]) ?? 0;
         <nav class="hidden md:flex items-center space-x-8">
             <a href="./" class="text-white font-medium hover:text-blue-400 transition-colors">Home</a>
             <a href="products.php" class="text-gray-300 hover:text-white transition-colors font-medium">Mahsulotlar</a>
+            <?php if (($currentUser['role'] ?? '') === 'admin'): ?>
+                <a href="admin/" class="text-gray-300 hover:text-white transition-colors font-medium">Admin Panel</a>
+            <?php endif; ?>
         </nav>
 
         <!-- Action Buttons (Cart, Profile, Logout) -->
-        <div class="flex items-center space-x-6">
+        <div class="flex items-center space-x-3 sm:space-x-6">
 
             <!-- Shopping Cart / Card Icon -->
             <a href="cart.php" class="relative text-gray-300 hover:text-white transition-colors flex items-center group">
@@ -34,22 +37,22 @@ $cartItemCount = $db->count('carts', 'user_id = ?', [$currentUser['id']]) ?? 0;
                 <?php endif; ?>
             </a>
 
-            <div class="h-6 w-px bg-gray-700"></div>
+            <div class="hidden sm:block h-6 w-px bg-gray-700"></div>
 
             <!-- Profile Link -->
             <a href="profile.php" class="flex items-center space-x-2 text-gray-300 hover:text-white transition-colors">
                 <div class="w-8 h-8 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center font-bold border border-blue-500/30">
-                    <?= strtoupper(substr($currentUser['name'], 0, 1)) ?>
+                    <?= htmlspecialchars(mb_strtoupper(mb_substr($currentUser['name'], 0, 1))) ?>
                 </div>
                 <span class="hidden lg:block font-medium text-sm"><?= htmlspecialchars($currentUser['name']) ?></span>
             </a>
 
             <!-- Logout Button -->
-            <button onclick="handleLogout()" class="px-4 py-2 bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white border border-red-500/20 rounded-xl transition-all duration-300 font-medium text-sm flex items-center shadow-lg shadow-red-500/10 hover:shadow-red-500/30">
-                <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <button onclick="handleLogout()" aria-label="Log out" class="px-3 sm:px-4 py-2 bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white border border-red-500/20 rounded-xl transition-all duration-300 font-medium text-sm flex items-center shadow-lg shadow-red-500/10 hover:shadow-red-500/30">
+                <svg class="w-4 h-4 sm:mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path>
                 </svg>
-                Log Out
+                <span class="hidden sm:inline">Log Out</span>
             </button>
         </div>
 

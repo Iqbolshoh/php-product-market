@@ -1,7 +1,14 @@
 <?php
 session_start();
 
-header('Content-Type: application/json');
+include '../db.php';
+
+// A plain HTML form (the admin panel) asks to be redirected instead of a JSON answer
+$wantsRedirect = !empty($_POST['redirect']);
+
+if (!$wantsRedirect) {
+    header('Content-Type: application/json');
+}
 
 // Ensure the request method is POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -13,7 +20,12 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 }
 
 // Validate the CSRF token to prevent cross-site request forgery
-if (!isset($_POST['csrf_token']) || empty($_SESSION['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
+    if ($wantsRedirect) {
+        header('Location: ../');
+        exit;
+    }
+
     echo json_encode([
         'success' => false,
         'message' => 'Invalid CSRF token.'
@@ -26,6 +38,11 @@ $_SESSION = [];
 
 // Destroy the session completely
 session_destroy();
+
+if ($wantsRedirect) {
+    header('Location: ../login/');
+    exit;
+}
 
 // Return a success response
 echo json_encode([

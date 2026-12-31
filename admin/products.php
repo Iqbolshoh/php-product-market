@@ -15,7 +15,16 @@ if (!isset($_SESSION['user']['role']) || $_SESSION['user']['role'] !== 'admin') 
 include '../db.php';
 $db = new Database();
 
-$products = $db->select('products', '*');
+$db->generate_csrf_token();
+
+$products = $db->execute('
+    SELECT p.*, c.name AS category_name
+    FROM products p
+    LEFT JOIN categories c ON c.id = p.category_id
+    ORDER BY p.id
+')->fetchAll();
+
+$notice = $_GET['notice'] ?? '';
 ?>
 
 
@@ -34,6 +43,10 @@ $products = $db->select('products', '*');
             Add Product
         </a>
     </div>
+
+    <?php if ($notice === 'deleted'): ?>
+        <div class="mb-6 p-4 rounded-xl text-sm text-center bg-green-500/20 text-green-400 border border-green-500/20">Product deleted.</div>
+    <?php endif; ?>
 
     <!-- Table Container -->
     <div class="glass-panel rounded-3xl overflow-hidden shadow-2xl border border-gray-700/50">
@@ -66,22 +79,30 @@ $products = $db->select('products', '*');
                                 <?php endif; ?>
                             </td>
                             <td class="px-8 py-5 font-semibold text-white"><?= htmlspecialchars($product['name']) ?></td>
-                            <td class="px-8 py-5 text-blue-400 font-bold">$<?= number_format($product['price'], 2) ?></td>
+                            <td class="px-8 py-5 text-blue-400 font-bold whitespace-nowrap">
+                                <?php if (!empty($product['discount_price'])): ?>
+                                    $<?= number_format($product['discount_price'], 2) ?>
+                                    <del class="block text-xs font-medium text-gray-500">$<?= number_format($product['price'], 2) ?></del>
+                                <?php else: ?>
+                                    $<?= number_format($product['price'], 2) ?>
+                                <?php endif; ?>
+                            </td>
                             <td class="px-8 py-5">
                                 <span class="px-3 py-1 bg-gray-700/50 rounded-lg text-xs text-gray-300">
-                                    ID: <?= htmlspecialchars($product['category_id']) ?>
+                                    <?= htmlspecialchars($product['category_name'] ?? 'No category') ?>
                                 </span>
                             </td>
                             <td class="px-8 py-5 text-right space-x-4">
-                                <a href="edit_product.php?id=<?= urlencode($product['id']) ?>"
+                                <a href="add_product.php?id=<?= urlencode($product['id']) ?>"
                                     class="text-blue-400 hover:text-blue-300 transition-colors font-medium text-sm">
                                     Edit
                                 </a>
-                                <a href="delete_product.php?id=<?= urlencode($product['id']) ?>"
-                                    onclick="return confirm('Are you sure you want to delete this product?');"
-                                    class="text-red-400 hover:text-red-300 transition-colors font-medium text-sm">
-                                    Delete
-                                </a>
+                                <form action="delete_product.php" method="POST" class="inline"
+                                    onsubmit="return confirm('Are you sure you want to delete this product?');">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                                    <input type="hidden" name="id" value="<?= htmlspecialchars($product['id']) ?>">
+                                    <button type="submit" class="text-red-400 hover:text-red-300 transition-colors font-medium text-sm">Delete</button>
+                                </form>
                             </td>
                         </tr>
                     <?php endforeach; ?>

@@ -14,188 +14,144 @@ if (!isset($_SESSION['user']['role']) || $_SESSION['user']['role'] !== 'admin') 
 
 include '../db.php';
 $db = new Database();
+$db->generate_csrf_token();
 
-// Handle form submission
+// Edit mode: ?id=<product id> loads an existing product into the form
+$productId = isset($_GET['id']) ? (int)$_GET['id'] : 0;
+$product = null;
+
+if ($productId) {
+    $product = $db->select('products', '*', 'id = ?', [$productId])[0] ?? null;
+
+    if (!$product) {
+        header("Location: products.php");
+        exit;
+    }
+}
+
+/**
+ * Send a JSON answer to the AJAX form and stop.
+ */
+function respond($success, $message, $extra = [])
+{
+    header('Content-Type: application/json');
+    echo json_encode(array_merge(['success' => $success, 'message' => $message], $extra));
+    exit;
+}
+
+// Handle form submission (the form is always sent with fetch())
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
-    // Check if it's an AJAX request
-    $isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH']) &&
-        strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest';
-
-    if (empty($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
-        if ($isAjax) {
-            echo json_encode([
-                'success' => false,
-                'message' => 'Invalid CSRF token'
-            ]);
-            exit;
-        }
+    if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
+        respond(false, 'Invalid CSRF token');
     }
 
-    if (empty($_POST['name'])) {
-        if ($isAjax) {
-            echo json_encode([
-                'success' => false,
-                'message' => 'Product name is required'
-            ]);
-            exit;
-        }
+    $name = trim($_POST['name'] ?? '');
+    $description = trim($_POST['description'] ?? '');
+    $price = $_POST['price'] ?? '';
+    $discountPrice = trim($_POST['discount_price'] ?? '');
+    $categoryId = (int)($_POST['category_id'] ?? 0);
+    $imageUrlInput = trim($_POST['image_url'] ?? '');
+
+    if ($name === '') {
+        respond(false, 'Product name is required');
     }
 
-    if (strlen($_POST['name']) < 3 || strlen($_POST['name']) > 100) {
-        if ($isAjax) {
-            echo json_encode([
-                'success' => false,
-                'message' => 'Product name must be between 3 and 100 characters'
-            ]);
-            exit;
-        }
+    if (mb_strlen($name) < 3 || mb_strlen($name) > 100) {
+        respond(false, 'Product name must be between 3 and 100 characters');
     }
 
-    if (empty($_POST['description'])) {
-        if ($isAjax) {
-            echo json_encode([
-                'success' => false,
-                'message' => 'Product description is required'
-            ]);
-            exit;
-        }
+    if ($description === '') {
+        respond(false, 'Product description is required');
     }
 
-    if (empty($_POST['price'])) {
-        if ($isAjax) {
-            echo json_encode([
-                'success' => false,
-                'message' => 'Price is required'
-            ]);
-            exit;
-        }
+    if ($price === '' || !is_numeric($price) || $price <= 0) {
+        respond(false, 'Price must be a positive number');
     }
 
-    if (!is_numeric($_POST['price']) || $_POST['price'] < 0) {
-        if ($isAjax) {
-            echo json_encode([
-                'success' => false,
-                'message' => 'Price must be a positive number'
-            ]);
-            exit;
-        }
+    if ($discountPrice !== '' && (!is_numeric($discountPrice) || $discountPrice <= 0 || $discountPrice >= $price)) {
+        respond(false, 'Discount price must be a positive number lower than the price');
     }
 
-    if (empty($_POST['category_id'])) {
-        if ($isAjax) {
-            echo json_encode([
-                'success' => false,
-                'message' => 'Category is required'
-            ]);
-            exit;
-        }
+    if (!$categoryId || empty($db->select('categories', 'id', 'id = ?', [$categoryId]))) {
+        respond(false, 'Please select a valid category');
     }
 
-    // Handle file upload
-    $image_url = '';
-    if (isset($_FILES['product_image']) && $_FILES['product_image']['error'] === UPLOAD_ERR_OK) {
-        $uploadDir = '../uploads/products/';
+    // Keep the current image when editing and nothing new is given
+    $imageUrl = $product['image_url'] ?? '';
+    $hasUpload = isset($_FILES['product_image']) && $_FILES['product_image']['error'] !== UPLOAD_ERR_NO_FILE;
 
-        // Create directory if it doesn't exist
-        if (!file_exists($uploadDir)) {
-            mkdir($uploadDir, 0777, true);
-        }
-
-        $fileInfo = pathinfo($_FILES['product_image']['name']);
-        $extension = strtolower($fileInfo['extension']);
-
-        // Validate file type
-        $allowedTypes = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-        if (!in_array($extension, $allowedTypes)) {
-            if ($isAjax) {
-                echo json_encode([
-                    'success' => false,
-                    'message' => 'Invalid file type. Allowed: ' . implode(', ', $allowedTypes)
-                ]);
-                exit;
-            }
+    if ($hasUpload) {
+        if ($_FILES['product_image']['error'] !== UPLOAD_ERR_OK) {
+            respond(false, 'Failed to upload image');
         }
 
         // Validate file size (5MB max)
-        $maxSize = 5 * 1024 * 1024;
-        if ($_FILES['product_image']['size'] > $maxSize) {
-            if ($isAjax) {
-                echo json_encode([
-                    'success' => false,
-                    'message' => 'File size must be less than 5MB'
-                ]);
-                exit;
-            }
+        if ($_FILES['product_image']['size'] > 5 * 1024 * 1024) {
+            respond(false, 'File size must be less than 5MB');
         }
 
-        // Generate unique filename
-        $filename = uniqid() . '_' . time() . '.' . $extension;
-        $destination = $uploadDir . $filename;
+        // Trust the real image type, not the file name
+        $allowedTypes = [
+            IMAGETYPE_JPEG => 'jpg',
+            IMAGETYPE_PNG => 'png',
+            IMAGETYPE_GIF => 'gif',
+            IMAGETYPE_WEBP => 'webp',
+        ];
+        $imageInfo = @getimagesize($_FILES['product_image']['tmp_name']);
 
-        if (move_uploaded_file($_FILES['product_image']['tmp_name'], $destination)) {
-            $image_url = 'uploads/products/' . $filename;
-        } else {
-            if ($isAjax) {
-                echo json_encode([
-                    'success' => false,
-                    'message' => 'Failed to upload image'
-                ]);
-                exit;
-            }
+        if ($imageInfo === false || !isset($allowedTypes[$imageInfo[2]])) {
+            respond(false, 'Invalid file type. Allowed: jpg, png, gif, webp');
         }
-    } elseif (empty($_POST['image_url']) && (!isset($_FILES['product_image']) || $_FILES['product_image']['error'] === UPLOAD_ERR_NO_FILE)) {
-        if ($isAjax) {
-            echo json_encode([
-                'success' => false,
-                'message' => 'Please upload an image or provide an image URL'
-            ]);
-            exit;
+
+        $uploadDir = '../uploads/products/';
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
         }
-    } else {
-        // Use URL if provided and no file uploaded
-        $image_url = $_POST['image_url'] ?? '';
+
+        $filename = bin2hex(random_bytes(16)) . '.' . $allowedTypes[$imageInfo[2]];
+
+        if (!move_uploaded_file($_FILES['product_image']['tmp_name'], $uploadDir . $filename)) {
+            respond(false, 'Failed to upload image');
+        }
+
+        $imageUrl = 'uploads/products/' . $filename;
+    } elseif ($imageUrlInput !== '') {
+        if (!filter_var($imageUrlInput, FILTER_VALIDATE_URL) || !preg_match('#^https?://#i', $imageUrlInput)) {
+            respond(false, 'Image URL must be a valid http(s) link');
+        }
+
+        $imageUrl = $imageUrlInput;
+    } elseif ($imageUrl === '') {
+        respond(false, 'Please upload an image or provide an image URL');
     }
 
-    $name = $_POST['name'];
-    $price = $_POST['price'];
-    $category_id = $_POST['category_id'];
-    $description = $_POST['description'];
+    $data = [
+        'name' => $name,
+        'price' => $price,
+        'discount_price' => $discountPrice === '' ? null : $discountPrice,
+        'category_id' => $categoryId,
+        'image_url' => $imageUrl,
+        'description' => $description
+    ];
 
-    // Insert into database
-    try {
-        $db->insert('products', [
-            'name' => $name,
-            'price' => $price,
-            'category_id' => $category_id,
-            'image_url' => $image_url,
-            'description' => $description
-        ]);
-
-        if ($isAjax) {
-            echo json_encode([
-                'success' => true,
-                'message' => 'Product added successfully!',
-                'redirect' => 'products.php'
-            ]);
-            exit;
-        } else {
-            header("Location: products.php");
-            exit;
-        }
-    } catch (Exception $e) {
-        if ($isAjax) {
-            echo json_encode([
-                'success' => false,
-                'message' => 'Database error: ' . $e->getMessage()
-            ]);
-            exit;
-        }
+    if ($product) {
+        $db->update('products', $data, 'id = ?', [$product['id']]);
+        respond(true, 'Product updated successfully!', ['redirect' => 'products.php']);
     }
+
+    $db->insert('products', $data);
+    respond(true, 'Product added successfully!', ['redirect' => 'products.php']);
 }
 
 // Get categories for dropdown
 $categories = $db->select('categories', '*');
+
+// Image as seen from the admin folder (uploaded files are stored relative to the site root)
+$currentImage = '';
+if (!empty($product['image_url'])) {
+    $currentImage = filter_var($product['image_url'], FILTER_VALIDATE_URL) ? $product['image_url'] : '../' . $product['image_url'];
+}
 ?>
 
 <?php include 'components/header.php'; ?>
@@ -203,8 +159,8 @@ $categories = $db->select('categories', '*');
 <div class="max-w-2xl mx-auto">
     <!-- Page Header -->
     <div class="mb-8">
-        <h2 class="text-3xl font-extrabold text-white">Add New Product</h2>
-        <p class="text-gray-400 mt-2">Fill in the details to add a new product</p>
+        <h2 class="text-3xl font-extrabold text-white"><?= $product ? 'Edit Product' : 'Add New Product' ?></h2>
+        <p class="text-gray-400 mt-2"><?= $product ? 'Change the details of this product' : 'Fill in the details to add a new product' ?></p>
     </div>
 
     <!-- Alert Message -->
@@ -220,6 +176,7 @@ $categories = $db->select('categories', '*');
                     id="name"
                     name="name"
                     required
+                    value="<?= htmlspecialchars($product['name'] ?? '') ?>"
                     class="w-full px-4 py-3 bg-gray-800/50 border border-gray-600/50 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
                     placeholder="Enter product name">
             </div>
@@ -231,9 +188,24 @@ $categories = $db->select('categories', '*');
                     id="price"
                     name="price"
                     step="0.01"
+                    min="0.01"
                     required
+                    value="<?= htmlspecialchars($product['price'] ?? '') ?>"
                     class="w-full px-4 py-3 bg-gray-800/50 border border-gray-600/50 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
                     placeholder="0.00">
+            </div>
+
+            <!-- Discount Price -->
+            <div class="mb-6">
+                <label for="discount_price" class="block text-sm font-medium text-gray-300 mb-2">Discount Price ($) <span class="text-gray-500">— optional</span></label>
+                <input type="number"
+                    id="discount_price"
+                    name="discount_price"
+                    step="0.01"
+                    min="0.01"
+                    value="<?= htmlspecialchars($product['discount_price'] ?? '') ?>"
+                    class="w-full px-4 py-3 bg-gray-800/50 border border-gray-600/50 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all"
+                    placeholder="Leave empty for no discount">
             </div>
 
             <!-- Category -->
@@ -245,7 +217,7 @@ $categories = $db->select('categories', '*');
                     class="w-full px-4 py-3 bg-gray-800/50 border border-gray-600/50 rounded-xl text-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all">
                     <option value="" class="bg-gray-800">Select a category</option>
                     <?php foreach ($categories as $category): ?>
-                        <option value="<?= htmlspecialchars($category['id']) ?>" class="bg-gray-800">
+                        <option value="<?= htmlspecialchars($category['id']) ?>" class="bg-gray-800" <?= (int)($product['category_id'] ?? 0) === (int)$category['id'] ? 'selected' : '' ?>>
                             <?= htmlspecialchars($category['name']) ?>
                         </option>
                     <?php endforeach; ?>
@@ -295,8 +267,8 @@ $categories = $db->select('categories', '*');
                 </div>
 
                 <!-- Image Preview -->
-                <div id="image_preview" class="mt-3 hidden">
-                    <img src="" alt="Preview" class="w-32 h-32 object-cover rounded-xl border border-gray-600/50">
+                <div id="image_preview" class="mt-3 <?= $currentImage ? '' : 'hidden' ?>">
+                    <img src="<?= htmlspecialchars($currentImage) ?>" alt="Preview" class="w-32 h-32 object-cover rounded-xl border border-gray-600/50">
                 </div>
             </div>
 
@@ -307,7 +279,7 @@ $categories = $db->select('categories', '*');
                     name="description"
                     rows="4"
                     class="w-full px-4 py-3 bg-gray-800/50 border border-gray-600/50 rounded-xl text-white placeholder-gray-500 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition-all resize-none"
-                    placeholder="Enter product description"></textarea>
+                    placeholder="Enter product description"><?= htmlspecialchars($product['description'] ?? '') ?></textarea>
             </div>
 
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
@@ -320,7 +292,7 @@ $categories = $db->select('categories', '*');
                     <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
                     </svg>
-                    <span id="buttonText">Add Product</span>
+                    <span id="buttonText"><?= $product ? 'Save Changes' : 'Add Product' ?></span>
                     <svg id="loadingSpinner" class="hidden w-5 h-5 ml-2 animate-spin" fill="none" viewBox="0 0 24 24">
                         <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                         <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
@@ -389,7 +361,7 @@ $categories = $db->select('categories', '*');
 
         // Show loading state
         submitButton.disabled = true;
-        buttonText.textContent = 'Adding...';
+        buttonText.textContent = 'Saving...';
         loadingSpinner.classList.remove('hidden');
 
         const formData = new FormData(form);
@@ -409,10 +381,8 @@ $categories = $db->select('categories', '*');
                 alertMessage.textContent = result.message;
                 alertMessage.className = 'mb-6 p-4 rounded-xl text-sm text-center bg-green-500/20 text-green-400 border border-green-500/20';
                 alertMessage.classList.remove('hidden');
+                alertMessage.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
-                // Reset form
-                form.reset();
-                imagePreview.classList.add('hidden');
 
                 // Redirect after success
                 setTimeout(() => {
@@ -422,6 +392,7 @@ $categories = $db->select('categories', '*');
                 alertMessage.textContent = result.message;
                 alertMessage.className = 'mb-6 p-4 rounded-xl text-sm text-center bg-red-500/20 text-red-400 border border-red-500/20';
                 alertMessage.classList.remove('hidden');
+                alertMessage.scrollIntoView({ behavior: 'smooth', block: 'center' });
             }
         } catch (error) {
             alertMessage.textContent = 'An error occurred. Please try again.';
@@ -430,7 +401,7 @@ $categories = $db->select('categories', '*');
         } finally {
             // Reset loading state
             submitButton.disabled = false;
-            buttonText.textContent = 'Add Product';
+            buttonText.textContent = <?= json_encode($product ? 'Save Changes' : 'Add Product') ?>;
             loadingSpinner.classList.add('hidden');
         }
     });
