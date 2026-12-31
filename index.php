@@ -71,7 +71,7 @@ $db = new Database();
                 </p>
                 <div class="flex space-x-4">
                     <a href="products.php" class="px-8 py-3 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl transition-all shadow-lg shadow-blue-500/30">
-                        Mahsulotlarni Ko'rish
+                        Mahsulotlarni Körish
                     </a>
                 </div>
             </div>
