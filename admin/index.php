@@ -19,6 +19,6 @@ $db = new Database();
 
 <?php include 'components/header.php'; ?>
 
-<h1>Bosh sahifa</h1>
+<h1>Boş sahifa</h1>
 
 <?php include 'components/footer.php'; ?>
