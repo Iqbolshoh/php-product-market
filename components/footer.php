@@ -32,7 +32,7 @@
                 <ul class="space-y-3">
                     <li><a href="./" class="text-gray-400 hover:text-white hover:pl-1 transition-all text-sm block">Home</a></li>
                     <li><a href="products.php" class="text-gray-400 hover:text-white hover:pl-1 transition-all text-sm block">Mahsulotlar</a></li>
-                    <li><a href="cart.php" class="text-gray-400 hover:text-white hover:pl-1 transition-all text-sm block">My Card</a></li>
+                    <li><a href="cart.php" class="text-gray-400 hover:text-white hover:pl-1 transition-all text-sm block">My Cart</a></li>
                     <li><a href="profile.php" class="text-gray-400 hover:text-white hover:pl-1 transition-all text-sm block">Profile</a></li>
                 </ul>
             </div>

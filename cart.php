@@ -13,27 +13,38 @@ include 'db.php';
 $currentUser = $_SESSION['user'];
 
 $db = new Database();
+$db->generate_csrf_token();
 
-if (isset($_GET['add'])) {
-    $add = isset($_GET['add']) ? (int)$_GET['add'] : null;
+// Add a product to the cart (POST + CSRF token, sent from the products page)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['add'])) {
+    $productId = (int)$_POST['add'];
+    $product = $db->select('products', 'id', 'id = ?', [$productId])[0] ?? null;
 
-    $check = $db->select('carts', '*', 'user_id = ? AND product_id = ?', [$_SESSION['user']['id'], $add])[0] ?? null;
+    if ($product && verify_csrf_token($_POST['csrf_token'] ?? null)) {
+        $check = $db->select('carts', '*', 'user_id = ? AND product_id = ?', [$currentUser['id'], $productId])[0] ?? null;
 
-    if ($check) {
-        $db->update('carts', ['quantity' => $check['quantity'] + 1], 'id = ?', [$check['id']]);
-    } else {
-        $db->insert('carts', [
-            'user_id' => $_SESSION['user']['id'],
-            'product_id' => $add,
-            'quantity' => 1
-        ]);
+        if ($check) {
+            $db->update('carts', ['quantity' => $check['quantity'] + 1], 'id = ?', [$check['id']]);
+        } else {
+            $db->insert('carts', [
+                'user_id' => $currentUser['id'],
+                'product_id' => $productId,
+                'quantity' => 1
+            ]);
+        }
     }
 
-    header("Location: products.php");
+    // Go back to the list the shopper came from
+    $back = 'products.php';
+    if (!empty($_POST['category'])) {
+        $back .= '?category=' . (int)$_POST['category'];
+    }
+    header("Location: $back");
+    exit;
 }
 
 $cartItems = $db->execute('
-    SELECT c.id AS cart_id, p.id AS product_id, p.name, p.price, p.image_url, c.quantity
+    SELECT c.id AS cart_id, p.id AS product_id, p.name, COALESCE(p.discount_price, p.price) AS price, p.image_url, c.quantity
     FROM carts c
     JOIN products p ON c.product_id = p.id
     WHERE c.user_id = ?
@@ -171,7 +182,7 @@ $orderTotal = $subtotal + $shippingCost + $estimatedTax;
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
                                             <input type="hidden" name="cart_id" value="<?= htmlspecialchars($cart['cart_id']) ?>">
                                             <input type="hidden" name="action" value="decrease">
-                                            <button type="submit" class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-800 hover:text-white transition-colors" <?= $cart['quantity'] <= 1 ? 'opacity-50 cursor-not-allowed' : '' ?>>
+                                            <button type="submit" class="w-8 h-8 rounded-lg flex items-center justify-center text-gray-400 hover:bg-gray-800 hover:text-white transition-colors" title="<?= $cart['quantity'] <= 1 ? 'Remove from cart' : 'Decrease quantity' ?>">
                                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path>
                                                 </svg>

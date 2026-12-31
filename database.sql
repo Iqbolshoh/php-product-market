@@ -1,8 +1,5 @@
--- DROP DATABASE IF EXISTS
-DROP DATABASE IF EXISTS product_market_db;
-
--- CREATE DATABASE
-CREATE DATABASE product_market_db;
+-- CREATE DATABASE (an existing database is never dropped)
+CREATE DATABASE IF NOT EXISTS product_market_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE product_market_db;
 
 -- 1. USERS TABLE

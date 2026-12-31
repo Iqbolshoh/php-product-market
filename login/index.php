@@ -15,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Content-Type: application/json');
 
     // Validate CSRF token
-    if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+    if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
         echo json_encode([
             'success' => false,
             'message' => 'Invalid CSRF token'
@@ -53,6 +53,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Verify password and set session variables
     if ($user && password_verify($password, $user['password'])) {
+        // Issue a new session id to prevent session fixation
+        session_regenerate_id(true);
         $_SESSION['loggedin'] = true;
         $_SESSION['user'] = [
             'id' => $user['id'],

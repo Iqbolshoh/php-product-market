@@ -17,7 +17,7 @@ class Database
     {
         try {
             $this->conn = new PDO(
-                "mysql:host=" . DB_SERVER . ";dbname=" . DB_NAME,
+                "mysql:host=" . DB_SERVER . ";dbname=" . DB_NAME . ";charset=utf8mb4",
                 DB_USERNAME,
                 DB_PASSWORD,
                 [
@@ -27,7 +27,9 @@ class Database
                 ]
             );
         } catch (PDOException $e) {
-            die("Database connection error: " . $e->getMessage());
+            error_log("Database connection error: " . $e->getMessage());
+            http_response_code(500);
+            die("Database connection error. Please try again later.");
         }
     }
 
@@ -45,7 +47,9 @@ class Database
             $stmt->execute($params);
             return $stmt;
         } catch (PDOException $e) {
-            die("Query Error: " . $e->getMessage());
+            error_log("Query error: " . $e->getMessage());
+            http_response_code(500);
+            die("Something went wrong. Please try again later.");
         }
     }
 
@@ -141,4 +145,17 @@ class Database
         }
         return $_SESSION['csrf_token'];
     }
+}
+
+/**
+ * Check a submitted CSRF token against the one stored in the session.
+ *
+ * @param mixed $token The token sent with the request.
+ * @return bool True when the token is present and matches.
+ */
+function verify_csrf_token($token)
+{
+    return !empty($_SESSION['csrf_token'])
+        && is_string($token)
+        && hash_equals($_SESSION['csrf_token'], $token);
 }

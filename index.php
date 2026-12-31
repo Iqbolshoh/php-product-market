@@ -67,7 +67,7 @@ $db = new Database();
                     <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-blue-600">Product Market</span>
                 </h1>
                 <p class="text-gray-400 text-lg mb-8">
-                    Browse our extensive catalog of products and add them directly to your card. Fast, secure, and reliable.
+                    Browse our extensive catalog of products and add them directly to your cart. Fast, secure, and reliable.
                 </p>
                 <div class="flex space-x-4">
                     <a href="products.php" class="px-8 py-3 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl transition-all shadow-lg shadow-blue-500/30">

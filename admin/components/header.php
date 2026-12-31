@@ -59,18 +59,22 @@
 <body class="text-gray-200 antialiased">
 
     <!-- SIDEBAR (ASIDE) START -->
-    <aside class="glass-panel w-72 flex flex-col h-full border-r border-gray-700/50 flex-shrink-0 z-20 hidden md:flex">
+    <aside id="adminSidebar" class="glass-panel w-72 flex-col h-full border-r border-gray-700/50 flex-shrink-0 z-40 hidden md:flex fixed inset-y-0 left-0 md:static bg-slate-900/95 md:bg-transparent">
 
         <!-- Sidebar Header / Logo -->
         <div class="h-20 flex items-center px-8 border-b border-gray-700/50">
             <a href="index.php" class="text-2xl font-extrabold text-white tracking-wide flex items-center">
                 Admin<span class="text-blue-500">Panel</span>
             </a>
+            <button type="button" aria-label="Close menu" onclick="document.getElementById('adminSidebar').classList.add('hidden'); document.getElementById('adminSidebar').classList.remove('flex');" class="md:hidden ml-auto text-gray-400 hover:text-white text-3xl leading-none">&times;</button>
         </div>
 
         <?php
         // Get the current file name (e.g., 'index.php', 'categories.php')
         $currentPage = basename($_SERVER['PHP_SELF']);
+
+        // Form pages highlight the menu item they belong to
+        $activeAliases = ['add_product.php' => 'products.php', 'add_category.php' => 'categories.php'];
 
         // Define the menu items and their SVG paths
         $menuItems = [
@@ -96,7 +100,7 @@
             <?php foreach ($menuItems as $url => $item): ?>
                 <?php
                 // Check if this menu item is the current page
-                $isActive = ($currentPage === $url);
+                $isActive = (($activeAliases[$currentPage] ?? $currentPage) === $url);
 
                 // Assign CSS classes based on active state
                 $linkClasses = $isActive
@@ -121,7 +125,7 @@
         <div class="p-4 border-t border-gray-700/50">
             <div class="flex items-center px-4 py-3 bg-gray-800/50 rounded-xl border border-gray-700/50">
                 <div class="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center font-bold mr-3 shadow-lg shadow-blue-500/30">
-                    <?= strtoupper(substr($_SESSION['user']['name'] ?? 'A', 0, 1)) ?>
+                    <?= htmlspecialchars(mb_strtoupper(mb_substr($_SESSION['user']['name'] ?? 'A', 0, 1))) ?>
                 </div>
                 <div class="overflow-hidden">
                     <p class="text-sm font-bold text-white truncate"><?= htmlspecialchars($_SESSION['user']['name'] ?? 'Admin') ?></p>
@@ -141,7 +145,7 @@
         <!-- Top Navigation Area -->
         <header class="glass-header h-20 flex items-center justify-between px-8 shrink-0 z-10">
             <!-- Mobile Menu Toggle Button (Visible only on small screens) -->
-            <button class="md:hidden text-gray-400 hover:text-white transition-colors">
+            <button type="button" aria-label="Toggle menu" onclick="document.getElementById('adminSidebar').classList.toggle('hidden'); document.getElementById('adminSidebar').classList.toggle('flex');" class="md:hidden text-gray-400 hover:text-white transition-colors">
                 <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
                 </svg>
@@ -159,7 +163,8 @@
                     View Store
                 </a>
                 <div class="w-px h-6 bg-gray-700"></div>
-                <form action="../logout.php" method="POST" class="m-0 p-0">
+                <form action="../logout/" method="POST" class="m-0 p-0">
+                    <input type="hidden" name="redirect" value="1">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
                     <button type="submit" class="text-sm font-medium text-red-400 hover:text-red-300 transition-colors flex items-center">
                         <svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">

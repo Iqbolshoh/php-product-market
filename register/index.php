@@ -12,7 +12,7 @@ if (isset($_SESSION['loggedin']) && $_SESSION['loggedin'] === true) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     header('Content-Type: application/json');
 
-    if (!isset($_POST['csrf_token']) || $_POST['csrf_token'] !== $_SESSION['csrf_token']) {
+    if (!verify_csrf_token($_POST['csrf_token'] ?? null)) {
         echo json_encode(['success' => false, 'message' => 'Invalid CSRF token']);
         exit;
     }
@@ -51,6 +51,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $name = trim($_POST['name']);
     $email = trim($_POST['email']);
+
+    if ($name === '' || mb_strlen($name) > 50) {
+        echo json_encode([
+            'success' => false,
+            'message' => 'Name must be between 1 and 50 characters'
+        ]);
+        exit;
+    }
     $password = $_POST['password'];
 
     $existingUser = $db->select('users', 'id', 'email = ?', [$email]);
@@ -74,6 +82,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             'role' => $defaultRole
         ]);
 
+        // Issue a new session id to prevent session fixation
+        session_regenerate_id(true);
         $_SESSION['loggedin'] = true;
         $_SESSION['user'] = [
             'id' => $userId,
