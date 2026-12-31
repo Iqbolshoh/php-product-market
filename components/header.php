@@ -9,7 +9,7 @@ $cartItemCount = $db->count('carts', 'user_id = ?', [$currentUser['id']]) ?? 0;
 
         <!-- Logo -->
         <a href="./" class="text-2xl font-extrabold text-white tracking-wide flex items-center">
-            ProductMarket<span class="text-blue-500">.uz</span>
+            Product<span class="text-blue-500">Market</span>
         </a>
 
         <!-- Navigation Links -->
